@@ -118,7 +118,7 @@
             '<button type="button" class="blog-product-category" data-blog-filter="' + esc(item.name) + '"><span class="blog-product-category-icon">' + item.icon + '</span><span><strong>' + esc(item.name) + '</strong><small>' + esc(item.desc) + '</small></span><b aria-hidden="true">→</b></button>'
           ).join("") + '</div>' +
         '</section>' +
-        '<section class="blog-method-strip"><div><span class="blog-kicker">NOSSO COMPROMISSO</span><h2>A nota é técnica. A opinião é sua.</h2><p>O score do Resolvei é produzido pela análise editorial dos dados e especificações disponíveis. Comentários e experiências dos leitores aparecem à parte e nunca alteram a pontuação.</p></div><a href="#/sobre" class="blog-method-link">Conheça nosso método <b>→</b></a></section>' +
+        '<section class="blog-method-strip" id="blog-methodology"><div><span class="blog-kicker">NOSSO COMPROMISSO</span><h2>A nota é técnica. A opinião é sua.</h2><p>O score do Resolvei é produzido pela análise editorial dos dados e especificações disponíveis. Comentários e experiências dos leitores aparecem à parte e nunca alteram a pontuação.</p></div><a href="#blog-methodology" class="blog-method-link">Nosso método <b>↘</b></a></section>' +
         '<div class="blog-home-footer"><span>RESOLVEI · REVIEWS</span><span>Informação independente para decisões melhores.</span></div>' +
       '</div>';
 
