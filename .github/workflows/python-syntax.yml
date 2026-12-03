@@ -17,7 +17,7 @@ jobs:
       - name: Install dependencies for Consultor Sênior tests
         run: python -m pip install --upgrade pip fastapi pydantic requests beautifulsoup4
       - name: Compile Python files
-        run: python -m compileall -q server.py deal_radar_sources.py monitor_precos_api.py deal_radar_api.py monitor_precos_cron.py guru_sinais_api.py guru_sinais_iqoption_api.py consultor_senior_api.py consultor_senior_auth.py consultor_senior_prompt.py binary_analysis
+        run: python -m compileall -q server.py blog_api.py deal_radar_sources.py monitor_precos_api.py deal_radar_api.py monitor_precos_cron.py guru_sinais_api.py guru_sinais_iqoption_api.py consultor_senior_api.py consultor_senior_auth.py consultor_senior_prompt.py binary_analysis
       - name: Run Consultor Sênior signal tests
         run: python -m unittest discover -s tests -p "test_consultor_senior_api.py" -v && python -m unittest discover -s tests -p "test_deal_radar_sources.py" -v
       - name: Set up Node
@@ -26,3 +26,5 @@ jobs:
           node-version: "22"
       - name: Check Consultor Sênior frontend syntax
         run: node --check consultor-senior.js
+      - name: Check Resolvei reviews frontend syntax
+        run: node --check blog.js
