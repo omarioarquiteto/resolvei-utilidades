@@ -56,63 +56,101 @@
     return "/blog/" + encodeURIComponent(slug || "");
   }
 
-  function postCard(post) {
-    return '<article class="blog-post-card">' +
-      '<a class="blog-post-card-image" href="' + articleUrl(post.slug) + '">' + imageMarkup(post, "blog-card-image") + '</a>' +
-      '<div class="blog-post-card-copy"><span class="blog-category-label">' + esc(post.category || "Review") + '</span>' +
-      '<h3><a href="' + articleUrl(post.slug) + '">' + esc(post.title) + '</a></h3>' +
-      '<p>' + esc(post.excerpt || "") + '</p>' +
-      '<time>' + esc(dateLabel(post.publishedAt || post.createdAt)) + '</time></div></article>';
+  function scoreBadge(post) {
+    const score = Number(post.technicalScore);
+    return Number.isFinite(score)
+      ? '<span class="blog-score-mini" aria-label="Nota técnica ' + score.toFixed(1).replace(".", ",") + ' de 10">' + score.toFixed(1).replace(".", ",") + '<small>/10</small></span>'
+      : '<span class="blog-score-pending">Análise técnica</span>';
   }
 
-  function renderHome(root, posts) {
-    const categories = [...new Set(posts.map(post => String(post.category || "").trim()).filter(Boolean))];
-    const featured = posts[0];
-    const sidePosts = posts.slice(1, 5);
-    const adminAction = '<a class="blog-editor-shortcut" href="#/blogger"' + (isAdmin ? "" : " hidden") + '>✍️ Escrever review <span>→</span></a>';
-    const featureMarkup = featured
-      ? '<section class="blog-lead-layout"><article class="blog-lead-card">' +
-        '<a class="blog-lead-image" href="' + articleUrl(featured.slug) + '">' + imageMarkup(featured, "blog-lead-img") + '</a>' +
-        '<div class="blog-lead-copy"><span class="blog-category-label">' + esc(featured.category || "Review") + ' · DESTAQUE</span>' +
-        '<h2><a href="' + articleUrl(featured.slug) + '">' + esc(featured.title) + '</a></h2>' +
-        '<p>' + esc(featured.excerpt || "") + '</p><div class="blog-meta"><time>' + esc(dateLabel(featured.publishedAt || featured.createdAt)) + '</time><a href="' + articleUrl(featured.slug) + '">Leia o review <b>→</b></a></div></div></article>' +
-        '<aside class="blog-latest-panel"><div class="blog-panel-heading"><span>NO RADAR</span><h2>Mais recentes</h2></div>' +
-        (sidePosts.length ? sidePosts.map((post, index) =>
-          '<article class="blog-latest-item"><span class="blog-latest-number">' + String(index + 2).padStart(2, "0") + '</span><div><span class="blog-category-label">' + esc(post.category || "Review") + '</span><h3><a href="' + articleUrl(post.slug) + '">' + esc(post.title) + '</a></h3><time>' + esc(dateLabel(post.publishedAt || post.createdAt)) + '</time></div></article>'
-        ).join("") : '<p class="blog-latest-empty">Novos reviews aparecerão aqui.</p>') +
-        '</aside></section>'
-      : '<section class="blog-welcome"><div class="blog-welcome-mark">R</div><div><span class="blog-kicker">UM NOVO OLHAR SOBRE PRODUTOS</span><h2>Reviews para ajudar você a escolher melhor.</h2><p>Celulares, eletrodomésticos, tecnologia e produtos do dia a dia. As análises publicadas aparecerão aqui, com fotos, pontos positivos, limitações e nossa avaliação.</p>' +
-        (isAdmin ? '<a class="btn primary" href="#/blogger">Criar o primeiro review →</a>' : '<span class="blog-welcome-note">Estamos preparando este espaço editorial.</span>') +
-        '</div></section>';
+  function postCard(post, variant = "") {
+    const views = Number(post.viewCount || 0);
+    return '<article class="blog-review-card ' + esc(variant) + '">' +
+      '<a class="blog-review-image" href="' + articleUrl(post.slug) + '">' + imageMarkup(post, "blog-card-image") + '</a>' +
+      '<div class="blog-review-copy">' +
+        '<div class="blog-review-topline"><span class="blog-category-label">' + esc(post.category || "Review") + '</span>' + scoreBadge(post) + '</div>' +
+        '<h3><a href="' + articleUrl(post.slug) + '">' + esc(post.title) + '</a></h3>' +
+        '<p>' + esc(post.excerpt || "Análise técnica, pontos fortes e limitações deste produto.") + '</p>' +
+        '<div class="blog-review-meta"><time>' + esc(dateLabel(post.publishedAt || post.createdAt)) + '</time>' +
+        '<span>' + (views ? views.toLocaleString("pt-BR") + ' leituras' : 'Review técnico') + '</span></div>' +
+      '</div></article>';
+  }
+
+    function renderHome(root, posts) {
+    const ordered = [...posts].sort((a, b) => String(b.publishedAt || b.createdAt || "").localeCompare(String(a.publishedAt || a.createdAt || "")));
+    const trending = [...ordered].sort((a, b) => Number(b.viewCount || 0) - Number(a.viewCount || 0) || String(b.publishedAt || "").localeCompare(String(a.publishedAt || ""))).slice(0, 4);
+    const categoryItems = [
+      { name: "Celulares", icon: "▣", desc: "Smartphones e acessórios" },
+      { name: "Informática", icon: "⌘", desc: "Notebooks, PCs e periféricos" },
+      { name: "Áudio e vídeo", icon: "◖", desc: "Fones, TVs e caixas de som" },
+      { name: "Eletrodomésticos", icon: "⌂", desc: "Produtos para sua casa" },
+      { name: "Casa inteligente", icon: "⌁", desc: "Automação e conectividade" },
+      { name: "Games", icon: "✣", desc: "Consoles e acessórios gamer" },
+      { name: "Outros produtos", icon: "＋", desc: "Outras análises e novidades" }
+    ];
+    const adminAction = '<a class="blog-editor-shortcut" href="#/blogger"' + (isAdmin ? "" : " hidden") + '>＋ Novo review</a>';
+    const cards = list => list.length ? list.map(post => postCard(post)).join("") : '<div class="blog-empty-feed compact"><strong>Esta seleção ainda não tem reviews.</strong><span>Novas análises técnicas serão adicionadas aqui.</span></div>';
 
     root.innerHTML =
       '<div class="blog-home">' +
-        '<header class="blog-home-heading"><div><span class="blog-kicker">CONTEÚDO · ANÁLISES · GUIAS DE COMPRA</span><h1>Reviews Resolvei</h1><p>Informação prática para comprar com mais confiança.</p></div>' + adminAction + '</header>' +
-        '<nav class="blog-topic-nav" aria-label="Categorias do blog"><button class="active" type="button" data-blog-filter="*">Todos os reviews</button>' +
-          categories.map(category => '<button type="button" data-blog-filter="' + esc(category) + '">' + esc(category) + '</button>').join("") +
-        '</nav>' +
-        featureMarkup +
-        (posts.length
-          ? '<section class="blog-feed-section"><div class="blog-section-heading"><div><span class="blog-kicker">DIRETO DA REDAÇÃO</span><h2>Últimos reviews</h2></div><span class="blog-result-count">' + posts.length + ' publicação(ões)</span></div>' +
-            '<div class="blog-post-grid" id="blogPostGrid">' + posts.map(postCard).join("") + '</div></section>'
-          : '<section class="blog-empty-feed"><h2>O próximo review começa aqui.</h2><p>Quando um artigo for publicado, ele aparecerá nesta página automaticamente.</p></section>') +
-        '<footer class="blog-home-footer"><span>RESOLVEI · REVIEWS</span><span>Escolhas melhores começam com informação.</span></footer>' +
+        '<section class="blog-home-hero">' +
+          '<div class="blog-home-hero-copy"><span class="blog-kicker">PORTAL DE REVIEWS TÉCNICOS</span>' +
+            '<h1>Escolha melhor.<br><em>Com informação de verdade.</em></h1>' +
+            '<p>Análises técnicas independentes, notas explicadas e os detalhes que realmente importam antes de comprar.</p>' +
+            '<div class="blog-home-trust"><span>✓ Score técnico editorial</span><span>✓ Pontos fortes e limitações</span><span>✓ Comentários separados da nota</span></div>' +
+          '</div>' +
+          '<div class="blog-home-search-panel"><label for="blogHomeSearch">O que você está procurando?</label>' +
+            '<div class="blog-home-search"><span aria-hidden="true">⌕</span><input id="blogHomeSearch" type="search" placeholder="Ex.: Galaxy S25, geladeira, notebook..."><button type="button" id="blogHomeSearchClear" aria-label="Limpar busca">×</button></div>' +
+            '<small>Pesquise pelo nome do produto, marca ou categoria.</small>' + adminAction +
+          '</div>' +
+        '</section>' +
+        '<section class="blog-home-section blog-latest-section">' +
+          '<div class="blog-section-heading"><div><span class="blog-kicker">ACABARAM DE CHEGAR</span><h2>Reviews mais recentes</h2><p>As últimas análises publicadas pela equipe Resolvei.</p></div><span class="blog-result-count" id="blogLatestCount">' + ordered.length + ' reviews</span></div>' +
+          '<div class="blog-review-grid" id="blogLatestGrid">' + cards(ordered.slice(0, 8)) + '</div>' +
+        '</section>' +
+        '<section class="blog-home-section blog-trending-section">' +
+          '<div class="blog-section-heading"><div><span class="blog-kicker">O QUE ESTÁ DESPERTANDO INTERESSE</span><h2>Reviews em alta</h2><p>Produtos que estão recebendo mais atenção dos leitores.</p></div><span class="blog-trending-mark">↗ EM DESTAQUE</span></div>' +
+          '<div class="blog-trending-grid" id="blogTrendingGrid">' + cards(trending) + '</div>' +
+        '</section>' +
+        '<section class="blog-home-section blog-categories-section">' +
+          '<div class="blog-section-heading"><div><span class="blog-kicker">ENCONTRE SUA PRÓXIMA ESCOLHA</span><h2>Explore por categoria</h2><p>Vá direto ao tipo de produto que você quer conhecer melhor.</p></div></div>' +
+          '<div class="blog-product-categories">' + categoryItems.map(item =>
+            '<button type="button" class="blog-product-category" data-blog-filter="' + esc(item.name) + '"><span class="blog-product-category-icon">' + item.icon + '</span><span><strong>' + esc(item.name) + '</strong><small>' + esc(item.desc) + '</small></span><b aria-hidden="true">→</b></button>'
+          ).join("") + '</div>' +
+        '</section>' +
+        '<section class="blog-method-strip"><div><span class="blog-kicker">NOSSO COMPROMISSO</span><h2>A nota é técnica. A opinião é sua.</h2><p>O score do Resolvei é produzido pela análise editorial dos dados e especificações disponíveis. Comentários e experiências dos leitores aparecem à parte e nunca alteram a pontuação.</p></div><a href="#/sobre" class="blog-method-link">Conheça nosso método <b>→</b></a></section>' +
+        '<div class="blog-home-footer"><span>RESOLVEI · REVIEWS</span><span>Informação independente para decisões melhores.</span></div>' +
       '</div>';
 
-    root.querySelectorAll("[data-blog-filter]").forEach(button => {
-      button.addEventListener("click", () => {
-        root.querySelectorAll("[data-blog-filter]").forEach(item => item.classList.toggle("active", item === button));
-        const category = button.dataset.blogFilter;
-        const filtered = category === "*" ? posts : posts.filter(post => (post.category || "") === category);
-        const grid = $("#blogPostGrid", root);
-        if (grid) grid.innerHTML = filtered.length ? filtered.map(postCard).join("") : '<div class="blog-empty-feed">Nenhum review publicado nesta categoria.</div>';
-        const count = $(".blog-result-count", root);
-        if (count) count.textContent = filtered.length + " publicação(ões)";
-      });
+    const search = $("#blogHomeSearch", root);
+    const clear = $("#blogHomeSearchClear", root);
+    const latestGrid = $("#blogLatestGrid", root);
+    const trendingGrid = $("#blogTrendingGrid", root);
+    const latestCount = $("#blogLatestCount", root);
+    let activeCategory = "*";
+    const filterPosts = list => list.filter(post => {
+      const categoryMatch = activeCategory === "*" || String(post.category || "").toLowerCase() === activeCategory.toLowerCase();
+      const haystack = [post.title, post.category, post.excerpt, ...(post.tags || [])].join(" ").toLowerCase();
+      return categoryMatch && haystack.includes((search?.value || "").trim().toLowerCase());
     });
+    const update = () => {
+      const latest = filterPosts(ordered);
+      const popular = filterPosts(trending);
+      if (latestGrid) latestGrid.innerHTML = cards(latest.slice(0, 8));
+      if (trendingGrid) trendingGrid.innerHTML = cards(popular.slice(0, 4));
+      if (latestCount) latestCount.textContent = latest.length + (latest.length === 1 ? " review" : " reviews");
+      root.querySelectorAll("[data-blog-filter]").forEach(button => button.classList.toggle("active", button.dataset.blogFilter === activeCategory));
+    };
+    root.querySelectorAll("[data-blog-filter]").forEach(button => button.addEventListener("click", () => {
+      activeCategory = button.dataset.blogFilter || "*";
+      update();
+      $("#blogLatestGrid", root)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+    search?.addEventListener("input", update);
+    clear?.addEventListener("click", () => { if (search) search.value = ""; activeCategory = "*"; update(); search?.focus(); });
   }
 
-  async function initHome() {
+    async function initHome() {
     const root = $("#resolveiBlogHome");
     if (!root || root.dataset.loaded === "1") return;
     root.dataset.loaded = "1";
