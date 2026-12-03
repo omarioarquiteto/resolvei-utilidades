@@ -416,6 +416,32 @@ def _optional_product_research(query: str) -> list[dict[str, str]]:
         return []
 
 
+
+def _optional_product_images(query: str) -> list[str]:
+    try:
+        from server import SERPAPI_KEY
+        if not SERPAPI_KEY or not query:
+            return []
+        response = requests.get(
+            "https://serpapi.com/search.json",
+            params={"engine": "google_images", "q": query + " produto", "hl": "pt-br", "gl": "br", "api_key": SERPAPI_KEY},
+            timeout=(5, 12),
+        )
+        response.raise_for_status()
+        images = []
+        for item in (response.json().get("images_results") or [])[:12]:
+            image_url = item.get("original") or item.get("thumbnail")
+            parsed = urlparse(str(image_url or ""))
+            if parsed.scheme == "https" and parsed.netloc and image_url not in images:
+                images.append(image_url)
+            if len(images) >= 5:
+                break
+        return images
+    except Exception as exc:
+        logger.info("Pesquisa de imagens do produto indisponível: %s", exc)
+        return []
+
+
 def _parse_ai_json(value: str) -> dict[str, Any]:
     text = str(value or "").strip()
     fence = chr(96) * 3
@@ -463,6 +489,7 @@ def _build_review_prompt(page: dict[str, Any], research: list[dict[str, str]], n
         "Avalie os 5 critérios abaixo com nota de 0 a 10 e explique cada nota com evidências. Se não houver evidência suficiente para um critério, devolva score null e explique a lacuna. "
         "Pesos fixos que serão aplicados pelo servidor: " + json.dumps(rubric, ensure_ascii=False) + ". "
         "O servidor calculará a média ponderada apenas dos critérios avaliáveis; se houver menos de 3 critérios com evidência suficiente, o score geral ficará indisponível. "
+        "Escolha category somente entre Celulares, Informática, Áudio e vídeo, Eletrodomésticos, Casa inteligente, Games, Outros produtos e Guias de compra. "
         "Retorne as chaves: title, category, excerpt, verdict, scoreSummary, scoreConfidence (Alta, Média ou Baixa), scoreCriteria (array com name, score, summary), highlights (array de strings), limitations (array de strings), specs (array com label, value, comment opcional), bodyHtml (HTML simples com h2, h3, p, ul, li, strong), tags (array), seoTitle, seoDescription. "
         "O bodyHtml deve ter estrutura editorial clara: resumo, design/construção, desempenho quando houver dados, recursos, experiência de uso, concorrentes apenas se comparáveis nos dados, para quem faz sentido, limitações e conclusão. "
         "Escreva em português brasileiro, sem tom publicitário e sem chamadas de compra. "
@@ -481,6 +508,8 @@ def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = H
         page.update({"title": "", "description": "", "brand": "", "product": {}, "specs": [], "images": [], "pageText": ""})
     query = " ".join(part for part in [page.get("brand", ""), page.get("title", ""), "ficha técnica"] if part).strip()
     research = _optional_product_research(query)
+    if not page.get("images"):
+        page["images"] = _optional_product_images(query)
     from server import _provider_call, _resolve_ai_credentials
     provider, api_key, model = _resolve_ai_credentials(authorization, "")
     prompt = _build_review_prompt(page, research, req.notes)
@@ -530,6 +559,9 @@ def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = H
         )
     title = str(generated.get("title") or page.get("title") or "Review técnico de produto").strip()[:140]
     category = str(generated.get("category") or "Outros produtos").strip()[:60]
+    allowed_categories = {"Celulares", "Informática", "Áudio e vídeo", "Eletrodomésticos", "Casa inteligente", "Games", "Outros produtos", "Guias de compra"}
+    if category not in allowed_categories:
+        category = "Outros produtos"
     excerpt = str(generated.get("excerpt") or "")[:320]
     body = _clean_html(str(generated.get("bodyHtml") or ""))
     if not re.sub(r"<[^>]+>", "", body).strip():
