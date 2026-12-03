@@ -191,6 +191,16 @@ def _validate_payload(req: BlogPostInput) -> dict[str, Any]:
     body = _clean_html(req.body_html)
     if not re.sub(r"<[^>]+>", "", body).strip():
         raise HTTPException(status_code=400, detail="Escreva o conteúdo do review antes de salvar.")
+    score = req.technical_score
+    verdict = ""
+    if score is not None:
+        verdict = (
+            "Excelente" if score >= 9 else
+            "Recomendado" if score >= 8 else
+            "Bom com ressalvas" if score >= 7 else
+            "Para um perfil específico" if score >= 6 else
+            "Não recomendado"
+        )
     tags = []
     for tag in req.tags[:20]:
         item = str(tag).strip()[:40]
@@ -208,7 +218,7 @@ def _validate_payload(req: BlogPostInput) -> dict[str, Any]:
         "seoTitle": req.seo_title.strip(),
         "seoDescription": req.seo_description.strip(),
         "technicalScore": req.technical_score,
-        "verdict": req.verdict.strip(),
+        "verdict": verdict,
         "scoreSummary": req.score_summary.strip(),
         "scoreConfidence": req.score_confidence.strip(),
         "scoreCriteria": req.score_criteria[:8],
