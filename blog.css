@@ -431,3 +431,39 @@ html[data-layout="modern"] .modern-topbar{justify-content:flex-end}
   .blog-ai-actions{align-items:stretch;flex-direction:column}
   .blog-ai-actions .btn{width:100%}
 }
+
+
+/* Harmonização com o tema global e largura editorial */
+main#app.container.app-shell:has(.blog-home){width:min(1320px,calc(100% - 44px));padding-top:30px}
+main#app.container.app-shell:has(.blog-article-host){width:min(1160px,calc(100% - 44px))}
+[data-theme="dark"] .blog-home-hero{border-color:#25364e;background:linear-gradient(118deg,#131f33 0%,#172943 60%,#111d30 100%)}
+[data-theme="dark"] .blog-home-hero-copy h1,[data-theme="dark"] .blog-home .blog-section-heading h2,[data-theme="dark"] .blog-method-strip h2{color:#f0f4fb}
+[data-theme="dark"] .blog-home-hero-copy>p,[data-theme="dark"] .blog-home .blog-section-heading p,[data-theme="dark"] .blog-method-strip p{color:#aab7ca}
+[data-theme="dark"] .blog-home-trust span{color:#c6d2e3}
+[data-theme="dark"] .blog-home-search-panel,[data-theme="dark"] .blog-review-card,[data-theme="dark"] .blog-product-category,[data-theme="dark"] .review-product-media,[data-theme="dark"] .review-score-panel,[data-theme="dark"] .review-insight-card,[data-theme="dark"] .review-specs-table,[data-theme="dark"] .review-sources{border-color:#2b3a50;background:#121d2d}
+[data-theme="dark"] .blog-home-search-panel>label,[data-theme="dark"] .blog-review-copy h3 a,[data-theme="dark"] .blog-product-category strong,[data-theme="dark"] .review-score-heading h2,[data-theme="dark"] .review-score-gauge>div,[data-theme="dark"] .review-insight-card h2,[data-theme="dark"] .review-spec-row span,[data-theme="dark"] .review-sources h2{color:#e7edf7}
+[data-theme="dark"] .blog-home-search{border-color:#34445b;background:#0d1726}
+[data-theme="dark"] .blog-home-search input,[data-theme="dark"] .blog-comment-form textarea{color:#edf3fb}
+[data-theme="dark"] .blog-home-search button,[data-theme="dark"] .blog-product-category-icon{background:#1d3655;color:#8bb8f1}
+[data-theme="dark"] .blog-result-count,[data-theme="dark"] .blog-review-meta,[data-theme="dark"] .blog-home-footer{border-color:#2a394f;background:#121d2d;color:#9aa9bd}
+[data-theme="dark"] .blog-review-image,[data-theme="dark"] .review-gallery-grid a{background:#172438}
+[data-theme="dark"] .blog-review-copy>p,[data-theme="dark"] .blog-review-meta,[data-theme="dark"] .blog-product-category small{color:#9aabc1}
+[data-theme="dark"] .blog-trending-section,[data-theme="dark"] .blog-method-strip,[data-theme="dark"] .review-score-unavailable,[data-theme="dark"] .blog-comments{border-color:#2b3a50;background:#101a29}
+[data-theme="dark"] .blog-trending-section .blog-section-heading{border-color:#2b3a50}
+[data-theme="dark"] .blog-product-category,[data-theme="dark"] .review-score-independent,[data-theme="dark"] .review-editorial-verdict,[data-theme="dark"] .review-method-note,[data-theme="dark"] .blog-comment-login{background:#17263b;border-color:#2a3d57}
+[data-theme="dark"] .review-score-gauge:before{background:#121d2d}
+[data-theme="dark"] .review-score-verdict p,[data-theme="dark"] .review-criterion strong,[data-theme="dark"] .review-criterion>small,[data-theme="dark"] .review-insight-card li,[data-theme="dark"] .review-spec-row strong,[data-theme="dark"] .blog-product-review .blog-article-body{color:#b7c5d7}
+[data-theme="dark"] .review-score-note,[data-theme="dark"] .review-method-note p,[data-theme="dark"] .review-spec-row small,[data-theme="dark"] .review-image-caption,[data-theme="dark"] .review-offer-box p,[data-theme="dark"] .blog-comments .review-subheading p{color:#91a1b7}
+[data-theme="dark"] .review-score-heading,[data-theme="dark"] .review-score-note,[data-theme="dark"] .review-spec-row,[data-theme="dark"] .blog-comment,[data-theme="dark"] .blog-comment-form{border-color:#293950}
+[data-theme="dark"] .review-offer-box{border-color:#2c4059;background:#17263b}
+[data-theme="dark"] .review-offer-box h2,[data-theme="dark"] .review-comment-head strong{color:#e5edf8}
+[data-theme="dark"] .review-comment p,[data-theme="dark"] .blog-comment p{color:#aebbd0}
+[data-theme="dark"] .blog-comment-form textarea{border-color:#34445b;background:#0d1726}
+[data-theme="dark"] .blog-comment-avatar{background:#1d3655;color:#9cc4fa}
+[data-theme="dark"] .blog-ai-studio{border-color:#2b4361;background:linear-gradient(120deg,#14233a,#101c2e)}
+[data-theme="dark"] .blog-ai-studio-head h3{color:#e5edf8}
+[data-theme="dark"] .blog-ai-studio-head p,[data-theme="dark"] .blog-ai-actions>span{color:#a5b4c8}
+[data-theme="dark"] .blog-ai-icon{background:#203b60;color:#9cc4fa}
+@media(max-width:600px){
+  main#app.container.app-shell:has(.blog-home),main#app.container.app-shell:has(.blog-article-host){width:calc(100% - 28px);padding-top:20px}
+}
