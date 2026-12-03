@@ -384,6 +384,92 @@ def _extract_product_page(page_url: str, html_text: str) -> dict[str, Any]:
     }
 
 
+
+def _optional_product_research(query: str) -> list[dict[str, str]]:
+    try:
+        from server import SERPAPI_KEY
+        if not SERPAPI_KEY or not query:
+            return []
+        response = requests.get(
+            "https://serpapi.com/search.json",
+            params={"engine": "google", "q": query + " ficha técnica especificações site oficial", "hl": "pt-br", "gl": "br", "api_key": SERPAPI_KEY},
+            timeout=(5, 12),
+        )
+        response.raise_for_status()
+        data = response.json()
+        results = []
+        for item in (data.get("organic_results") or [])[:6]:
+            link = item.get("link")
+            if not link:
+                continue
+            parsed = urlparse(link)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                continue
+            results.append({
+                "label": str(item.get("title") or parsed.netloc)[:140],
+                "url": link[:2048],
+                "snippet": str(item.get("snippet") or "")[:900],
+            })
+        return results
+    except Exception as exc:
+        logger.info("Pesquisa complementar do review indisponível: %s", exc)
+        return []
+
+
+def _parse_ai_json(value: str) -> dict[str, Any]:
+    text = str(value or "").strip()
+    fence = chr(96) * 3
+    if text.startswith(fence):
+        text = text[len(fence):].strip()
+        if text.lower().startswith("json"):
+            text = text[4:].strip()
+        if text.endswith(fence):
+            text = text[:-len(fence)].strip()
+    try:
+        parsed = json.loads(text)
+    except Exception:
+        start, end = text.find("{"), text.rfind("}")
+        if start < 0 or end <= start:
+            raise HTTPException(status_code=502, detail="A IA não retornou o formato estruturado esperado. Tente novamente.")
+        try:
+            parsed = json.loads(text[start:end + 1])
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="A resposta da IA não pôde ser interpretada como JSON.") from exc
+    if not isinstance(parsed, dict):
+        raise HTTPException(status_code=502, detail="A IA retornou uma estrutura de review inválida.")
+    return parsed
+
+
+def _build_review_prompt(page: dict[str, Any], research: list[dict[str, str]], notes: str) -> str:
+    rubric = [
+        {"name": "Desempenho", "weight": 30},
+        {"name": "Construção e durabilidade", "weight": 20},
+        {"name": "Recursos e tecnologia", "weight": 20},
+        {"name": "Usabilidade e compatibilidade", "weight": 15},
+        {"name": "Eficiência técnica", "weight": 15},
+    ]
+    context = {
+        "pagina_da_oferta": page,
+        "pesquisa_complementar": research,
+        "informacoes_do_administrador": notes,
+    }
+    return (
+        "Você é o analista técnico editorial do portal Resolvei, no Brasil. Produza um review completo, objetivo e útil sobre o produto identificado. "
+        "Responda SOMENTE com um objeto JSON válido, sem markdown ou texto antes/depois. "
+        "Não invente especificações, medições, testes presenciais, certificações, preços atuais ou recursos. "
+        "Use apenas fatos presentes no material recebido. Quando um dado estiver ausente ou não puder ser confirmado, declare isso no texto e não o preencha por suposição. "
+        "Não diga que o Resolvei testou fisicamente o produto. Diferencie claramente dados do fabricante/loja de inferências editoriais. "
+        "O score é editorial e técnico, jamais calculado por opinião, curtidas ou comentários de leitores. Não permita que preço promocional, comissão, marca famosa ou popularidade aumentem a nota. "
+        "Avalie os 5 critérios abaixo com nota de 0 a 10 e explique cada nota com evidências. Se não houver evidência suficiente para um critério, devolva score null e explique a lacuna. "
+        "Pesos fixos que serão aplicados pelo servidor: " + json.dumps(rubric, ensure_ascii=False) + ". "
+        "O servidor calculará a média ponderada apenas dos critérios avaliáveis; se houver menos de 3 critérios com evidência suficiente, o score geral ficará indisponível. "
+        "Retorne as chaves: title, category, excerpt, verdict, scoreSummary, scoreConfidence (Alta, Média ou Baixa), scoreCriteria (array com name, score, summary), highlights (array de strings), limitations (array de strings), specs (array com label, value, comment opcional), bodyHtml (HTML simples com h2, h3, p, ul, li, strong), tags (array), seoTitle, seoDescription. "
+        "O bodyHtml deve ter estrutura editorial clara: resumo, design/construção, desempenho quando houver dados, recursos, experiência de uso, concorrentes apenas se comparáveis nos dados, para quem faz sentido, limitações e conclusão. "
+        "Escreva em português brasileiro, sem tom publicitário e sem chamadas de compra. "
+        "Contexto de evidências:\n" + json.dumps(context, ensure_ascii=False)[:26000]
+    )
+
+
 @router.get("/admin-status")
 def blog_admin_status(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     configured = bool(BLOG_ADMIN_UID or BLOG_ADMIN_EMAIL)
