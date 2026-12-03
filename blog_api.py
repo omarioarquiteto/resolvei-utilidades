@@ -506,9 +506,9 @@ def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = H
     page = _fetch_public_page(product_url)
     if page.get("error"):
         page.update({"title": "", "description": "", "brand": "", "product": {}, "specs": [], "images": [], "pageText": ""})
-    query = " ".join(part for part in [page.get("brand", ""), page.get("title", ""), "ficha técnica"] if part).strip()
+    query = " ".join(part for part in [page.get("brand", ""), page.get("title", ""), req.notes[:240], "ficha técnica"] if part).strip()
     research = _optional_product_research(query)
-    if not page.get("images"):
+    if not page.get("images") and query.strip() != "ficha técnica":
         page["images"] = _optional_product_images(query)
     from server import _provider_call, _resolve_ai_credentials
     provider, api_key, model = _resolve_ai_credentials(authorization, "")
@@ -529,8 +529,10 @@ def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = H
         "eficiência técnica": 15,
     }
     criteria = []
+    seen_criteria = set()
+    raw_criteria = generated.get("scoreCriteria")
     weighted_total, weight_total = 0.0, 0
-    for item in generated.get("scoreCriteria", [])[:8]:
+    for item in (raw_criteria[:8] if isinstance(raw_criteria, list) else []):
         if not isinstance(item, dict):
             continue
         name = str(item.get("name") or "").strip()[:90]
@@ -540,9 +542,11 @@ def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = H
             continue
         if not name or not 0 <= score <= 10:
             continue
-        weight = criteria_weights.get(name.casefold(), 0)
-        if not weight:
+        key = name.casefold()
+        weight = criteria_weights.get(key, 0)
+        if not weight or key in seen_criteria:
             continue
+        seen_criteria.add(key)
         summary = str(item.get("summary") or "")[:420]
         criteria.append({"name": name, "score": round(score, 1), "weight": weight, "summary": summary})
         weighted_total += score * weight
@@ -570,6 +574,14 @@ def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = H
     for item in research:
         if item.get("url") and item["url"] != product_url:
             sources.append({"label": item.get("label") or "Pesquisa complementar", "url": item["url"]})
+    confidence = "Alta" if technical_score is not None and len(criteria) == 5 and len(research) >= 2 and not page.get("error") else "Média" if technical_score is not None and len(criteria) >= 4 and not page.get("error") else "Baixa"
+    score_summary = str(generated.get("scoreSummary") or "")[:1600]
+    if technical_score is None:
+        score_summary = "Ainda não há evidências técnicas verificáveis suficientes para atribuir uma nota geral. Complete os dados do produto antes de publicar uma avaliação pontuada."
+    raw_tags = generated.get("tags")
+    raw_highlights = generated.get("highlights")
+    raw_limitations = generated.get("limitations")
+    raw_specs = generated.get("specs")
     images = page.get("images") or []
     return {
         "ok": True,
@@ -582,17 +594,17 @@ def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = H
             "coverImage": images[0] if images else "",
             "productLink": product_url,
             "bodyHtml": body,
-            "tags": [str(item)[:40] for item in generated.get("tags", [])[:20] if str(item).strip()],
+            "tags": [str(item)[:40] for item in (raw_tags[:20] if isinstance(raw_tags, list) else []) if str(item).strip()],
             "seoTitle": str(generated.get("seoTitle") or title)[:160],
             "seoDescription": str(generated.get("seoDescription") or excerpt)[:240],
             "technicalScore": technical_score,
             "verdict": verdict,
-            "scoreSummary": str(generated.get("scoreSummary") or "")[:1600],
-            "scoreConfidence": str(generated.get("scoreConfidence") or "Baixa")[:40],
+            "scoreSummary": score_summary,
+            "scoreConfidence": confidence,
             "scoreCriteria": criteria,
-            "highlights": [str(item)[:420] for item in generated.get("highlights", [])[:12] if str(item).strip()],
-            "limitations": [str(item)[:420] for item in generated.get("limitations", [])[:12] if str(item).strip()],
-            "specs": generated.get("specs", [])[:40] if isinstance(generated.get("specs", []), list) else [],
+            "highlights": [str(item)[:420] for item in (raw_highlights[:12] if isinstance(raw_highlights, list) else []) if str(item).strip()],
+            "limitations": [str(item)[:420] for item in (raw_limitations[:12] if isinstance(raw_limitations, list) else []) if str(item).strip()],
+            "specs": raw_specs[:40] if isinstance(raw_specs, list) else [],
             "sources": sources[:8],
             "productGallery": images[1:6],
             "status": "draft",
