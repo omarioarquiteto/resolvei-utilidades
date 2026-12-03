@@ -183,7 +183,8 @@
         '<div class="review-score-verdict"><span class="review-verdict-label">' + esc(post.verdict || "Avaliação técnica") + '</span><p>' + esc(post.scoreSummary || "Pontuação baseada na análise das características técnicas disponíveis.") + '</p><small>Confiança dos dados: ' + esc(post.scoreConfidence || "Em avaliação") + '</small></div></div>' +
       (criteria.length ? '<div class="review-score-criteria">' + criteria.map(item => {
         const n = Math.max(0, Math.min(10, Number(item.score) || 0));
-        return '<div class="review-criterion"><div><strong>' + esc(item.name || "Critério") + '</strong><span>' + n.toFixed(1).replace(".", ",") + ' / 10</span></div><div class="review-criterion-track"><i style="width:' + (n * 10) + '%"></i></div><small>' + esc(item.summary || item.note || "") + '</small></div>';
+        const weightLabel = Number(item.weight) > 0 ? "Peso " + Number(item.weight) + "%" : "Critério técnico";
+        return '<div class="review-criterion"><div><strong>' + esc(item.name || "Critério") + '</strong><span>' + n.toFixed(1).replace(".", ",") + ' / 10</span></div><div class="review-criterion-track"><i style="width:' + (n * 10) + '%"></i></div><small>' + weightLabel + ' · ' + esc(item.summary || item.note || "") + '</small></div>';
       }).join("") + '</div>' : '') +
       '<p class="review-score-note">A nota é definida pela análise técnica do Resolvei. Comentários, curtidas e avaliações de leitores não entram no cálculo.</p>' +
     '</section>';
@@ -220,7 +221,7 @@
   }
 
   function renderCommentsShell() {
-    return '<section class="blog-comments" id="blogComments"><div class="review-subheading"><span class="blog-kicker">ESPAÇO DA COMUNIDADE</span><h2>O que você achou deste produto?</h2><p>Conte sua experiência. Os comentários ajudam outros leitores, mas não alteram a nota técnica do Resolvei.</p></div><div class="blog-comments-list" id="blogCommentsList"><p class="blog-loading">Carregando comentários...</p></div><div id="blogCommentFormHost"></div></section>';
+    return '<section class="blog-comments" id="blogComments"><div class="review-subheading"><span class="blog-kicker">ESPAÇO DA COMUNIDADE</span><h2>O que você achou deste produto?</h2><p>Conte sua experiência. Os comentários ajudam outros leitores, mas não alteram a nota técnica do Resolvei.</p><span class="blog-comments-count" id="blogCommentCount">Comentários dos leitores</span></div><div class="blog-comments-list" id="blogCommentsList"><p class="blog-loading">Carregando comentários...</p></div><div id="blogCommentFormHost"></div></section>';
   }
 
   async function loadComments(slug, root) {
@@ -230,6 +231,8 @@
     try {
       const data = await api("/api/blog/posts/" + encodeURIComponent(slug) + "/comments");
       const comments = Array.isArray(data.comments) ? data.comments : [];
+      const count = $("#blogCommentCount", root);
+      if (count) count.textContent = (Number(data.commentCount) || comments.length) + ((Number(data.commentCount) || comments.length) === 1 ? " comentário" : " comentários");
       list.innerHTML = comments.length ? comments.map(comment =>
         '<article class="blog-comment"><div class="blog-comment-avatar">' + esc(String(comment.author || "L").trim().charAt(0).toUpperCase()) + '</div><div><div class="blog-comment-head"><strong>' + esc(comment.author || "Leitor Resolvei") + '</strong><time>' + esc(dateLabel(comment.createdAt)) + '</time></div><p>' + esc(comment.body || "") + '</p></div></article>'
       ).join("") : '<div class="blog-comments-empty">Ainda não há comentários. Seja o primeiro a compartilhar sua experiência.</div>';
@@ -525,6 +528,13 @@
     const productLink = $("#blogProductLink").value.trim();
     const notes = $("#blogAiNotes").value.trim();
     if (!productLink) { editorNotice("Cole primeiro o link da oferta ou da página oficial do produto.", "error"); return; }
+    if (editingSlug && !confirm("Você está editando um review existente. Gerar um novo review abrirá uma nova publicação e preservará o artigo atual. Continuar?")) return;
+    if (editingSlug) {
+      editingSlug = null;
+      $("#blogDeleteButton").hidden = true;
+      $("#blogEditorState").textContent = "Novo review";
+      renderAdminPostList();
+    }
     const button = $("#blogGenerateAI");
     const notice = $("#blogAiNotice");
     button.disabled = true;
