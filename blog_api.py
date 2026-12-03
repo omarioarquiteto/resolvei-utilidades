@@ -276,6 +276,114 @@ def _fetch_public_page(value: str) -> dict[str, Any]:
         response.close()
 
 
+
+def _extract_product_page(page_url: str, html_text: str) -> dict[str, Any]:
+    soup = BeautifulSoup(html_text, "html.parser")
+
+    def meta(*names: str) -> str:
+        for name in names:
+            node = soup.find("meta", attrs={"property": name}) or soup.find("meta", attrs={"name": name})
+            if node and node.get("content"):
+                return str(node.get("content")).strip()
+        return ""
+
+    title = meta("og:title", "twitter:title") or (soup.title.get_text(" ", strip=True) if soup.title else "")
+    description = meta("og:description", "description", "twitter:description")
+    product_objects = []
+
+    def visit_jsonld(node: Any):
+        if isinstance(node, list):
+            for item in node:
+                visit_jsonld(item)
+        elif isinstance(node, dict):
+            types = node.get("@type", [])
+            if isinstance(types, str):
+                types = [types]
+            if any(str(item).lower() == "product" for item in types):
+                product_objects.append(node)
+            if "@graph" in node:
+                visit_jsonld(node["@graph"])
+
+    for script in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        try:
+            visit_jsonld(json.loads(script.string or script.get_text() or "{}"))
+        except Exception:
+            continue
+    product = product_objects[0] if product_objects else {}
+    title = title or str(product.get("name") or "").strip()
+    description = description or str(product.get("description") or "").strip()
+    brand = product.get("brand") or {}
+    if isinstance(brand, dict):
+        brand = brand.get("name", "")
+
+    specs = []
+    for key in ("sku", "mpn", "gtin13", "model", "color", "weight", "category"):
+        value = product.get(key)
+        if value and not isinstance(value, (dict, list)):
+            specs.append({"label": key.upper() if key in {"sku", "mpn"} else key.capitalize(), "value": str(value)[:220]})
+    additional = product.get("additionalProperty") or []
+    if isinstance(additional, dict):
+        additional = [additional]
+    if isinstance(additional, list):
+        for item in additional[:30]:
+            if isinstance(item, dict) and item.get("name") and item.get("value"):
+                specs.append({"label": str(item["name"])[:100], "value": str(item["value"])[:220]})
+
+    offers = product.get("offers") or {}
+    if isinstance(offers, list):
+        offers = offers[0] if offers else {}
+    if isinstance(offers, dict):
+        price = offers.get("price")
+        price_spec = offers.get("priceSpecification") or {}
+        if not price and isinstance(price_spec, dict):
+            price = price_spec.get("price")
+        if price:
+            specs.append({"label": "Preço identificado na página", "value": str(price) + " " + str(offers.get("priceCurrency") or "BRL")})
+
+    for row in soup.select("table tr, .product-specs li, .specification li, dl"):
+        cells = row.find_all(["th", "td", "dt", "dd"], recursive=True)
+        if len(cells) >= 2:
+            label, value = cells[0].get_text(" ", strip=True), cells[1].get_text(" ", strip=True)
+            if label and value and len(label) < 100 and len(value) < 260:
+                specs.append({"label": label, "value": value})
+
+    images = []
+    for value in [meta("og:image", "twitter:image"), product.get("image")]:
+        if isinstance(value, str) and value:
+            images.append(urljoin(page_url, value))
+        elif isinstance(value, list):
+            images.extend(urljoin(page_url, str(item)) for item in value[:8] if isinstance(item, str))
+        elif isinstance(value, dict):
+            image_url = value.get("url") or value.get("contentUrl")
+            if image_url:
+                images.append(urljoin(page_url, str(image_url)))
+    clean_soup = BeautifulSoup(str(soup), "html.parser")
+    for node in clean_soup(["script", "style", "noscript", "svg", "footer", "nav", "header", "form"]):
+        node.decompose()
+    main = clean_soup.find("main") or clean_soup.find("article") or clean_soup.body or clean_soup
+    page_text = " ".join(main.get_text(" ", strip=True).split())
+    unique_images, unique_specs, seen_specs = [], [], set()
+    for image_url in images:
+        parsed = urlparse(image_url)
+        if parsed.scheme in {"http", "https"} and parsed.netloc and image_url not in unique_images:
+            unique_images.append(image_url)
+    for item in specs:
+        marker = (item["label"].lower(), item["value"].lower())
+        if marker not in seen_specs:
+            seen_specs.add(marker)
+            unique_specs.append(item)
+    return {
+        "url": page_url,
+        "title": title[:300],
+        "description": description[:1800],
+        "brand": str(brand)[:120],
+        "product": product,
+        "specs": unique_specs[:40],
+        "images": unique_images[:8],
+        "pageText": page_text[:14000],
+    }
+
+
 @router.get("/admin-status")
 def blog_admin_status(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     configured = bool(BLOG_ADMIN_UID or BLOG_ADMIN_EMAIL)
