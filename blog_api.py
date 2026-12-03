@@ -221,6 +221,61 @@ def _validate_payload(req: BlogPostInput) -> dict[str, Any]:
     }
 
 
+
+def _validate_public_url(value: str) -> str:
+    parsed = urlparse(str(value or "").strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        raise HTTPException(status_code=400, detail="Informe um link público HTTP ou HTTPS válido.")
+    host = parsed.hostname.rstrip(".").lower()
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+        raise HTTPException(status_code=400, detail="O endereço informado não é um site público.")
+    try:
+        addresses = {item[4][0] for item in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)}
+        if not addresses or any(not ipaddress.ip_address(address).is_global for address in addresses):
+            raise ValueError("host não público")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="O link precisa apontar para um domínio público acessível.") from exc
+    return parsed.geturl()
+
+
+def _fetch_public_page(value: str) -> dict[str, Any]:
+    current = _validate_public_url(value)
+    response = None
+    for _ in range(4):
+        _validate_public_url(current)
+        try:
+            response = requests.get(current, headers={"User-Agent": "Mozilla/5.0 (compatible; ResolveiReviewBot/1.0)", "Accept": "text/html,application/xhtml+xml"}, timeout=(8, 18), allow_redirects=False, stream=True)
+        except requests.RequestException as exc:
+            return {"url": current, "error": "Não foi possível acessar a página da oferta: " + str(exc)[:180]}
+        if response.is_redirect or response.is_permanent_redirect:
+            target = response.headers.get("Location")
+            response.close()
+            if not target:
+                return {"url": current, "error": "A loja redirecionou sem informar o destino."}
+            current = urljoin(current, target)
+            continue
+        break
+    if response is None:
+        return {"url": current, "error": "A página da oferta não respondeu."}
+    try:
+        if response.status_code >= 400:
+            return {"url": current, "error": "A loja bloqueou ou não permitiu a leitura automática (HTTP " + str(response.status_code) + ")."}
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "html" not in content_type and "xhtml" not in content_type:
+            return {"url": current, "error": "O endereço não retornou uma página HTML de produto."}
+        chunks, size = [], 0
+        for chunk in response.iter_content(65536):
+            if not chunk:
+                continue
+            size += len(chunk)
+            if size > 2 * 1024 * 1024:
+                return {"url": current, "error": "A página da oferta excede o limite de leitura automática."}
+            chunks.append(chunk)
+        return _extract_product_page(current, b"".join(chunks).decode(response.encoding or "utf-8", errors="replace"))
+    finally:
+        response.close()
+
+
 @router.get("/admin-status")
 def blog_admin_status(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     configured = bool(BLOG_ADMIN_UID or BLOG_ADMIN_EMAIL)
