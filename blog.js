@@ -294,7 +294,7 @@
             '<h1>' + esc(post.title) + '</h1><p class="blog-article-excerpt">' + esc(post.excerpt || "") + '</p>' +
             '<div class="blog-article-byline"><span>✦ Análise técnica Resolvei</span><time>' + esc(dateLabel(post.publishedAt || post.createdAt)) + '</time><span>' + (views ? views.toLocaleString("pt-BR") + ' leituras' : 'Review independente') + '</span></div></header>' +
           '<section class="review-overview-grid"><div class="review-product-media">' + imageBlock + '<div class="review-image-caption">Imagem de referência do produto analisado</div></div>' + renderScorePanel(post) + '</section>' +
-          (post.scoreSummary ? '<div class="review-editorial-verdict"><span>VEREDITO RESOLVEI</span><p>' + esc(post.scoreSummary) + '</p></div>' : '') +
+          (post.verdict ? '<div class="review-editorial-verdict"><span>VEREDITO RESOLVEI</span><p><strong>' + esc(post.verdict) + '</strong> · ' + esc(post.scoreSummary || "Consulte os critérios técnicos e as limitações detalhadas abaixo.") + '</p></div>' : '') +
           '<div class="review-insights-grid">' +
             renderReviewList("Pontos fortes", reviewArray(post.highlights, []), "review-strengths") +
             renderReviewList("Pontos de atenção", reviewArray(post.limitations, []), "review-limitations") +
