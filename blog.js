@@ -327,6 +327,8 @@
             '<label class="blog-field blog-field-full"><span>Resumo / linha fina</span><textarea id="blogExcerpt" maxlength="320" rows="3" placeholder="Apresente em poucas linhas o que o leitor vai encontrar neste review."></textarea></label>' +
             '<div class="blog-field blog-field-full"><span>Imagem de capa</span><div class="blog-cover-upload"><input id="blogCoverImage" type="url" placeholder="URL da imagem de capa"><input id="blogCoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><button class="btn" type="button" id="blogCoverUpload">Enviar imagem</button></div><small>Use uma imagem horizontal, de preferência com boa resolução.</small></div>' +
             '<label class="blog-field blog-field-full"><span>Página de referência do produto (opcional)</span><input id="blogProductLink" type="url" placeholder="Cole a página do modelo analisado"><small>Use o endereço da página do produto para consulta de características e informações complementares. Ele aparecerá discretamente ao final do artigo, sem chamada de compra.</small></label>' +
+            '<section class="blog-ai-studio blog-field-full"><div class="blog-ai-studio-head"><span class="blog-ai-icon">✦</span><div><span class="blog-kicker">ASSISTENTE EDITORIAL</span><h3>Transforme um link em um review técnico</h3><p>A IA consulta a página, organiza as evidências e prepara a análise para sua revisão.</p></div></div><label class="blog-field"><span>Informações adicionais sobre o produto (opcional)</span><textarea id="blogAiNotes" rows="3" placeholder="Modelo exato, testes que você realizou, características que deseja destacar, correções ou observações..."></textarea></label><div class="blog-ai-actions"><button class="btn primary" type="button" id="blogGenerateAI">✦ Gerar review com IA</button><span>O conteúdo será criado como rascunho para você revisar antes de publicar.</span></div><div id="blogAiNotice" class="blog-ai-notice" role="status" hidden></div></section>' +
+            '<label class="blog-field"><span>Score técnico (0 a 10)</span><input id="blogTechnicalScore" type="number" min="0" max="10" step="0.1" placeholder="Preenchido pela IA; você pode ajustar"></label><input type="hidden" id="blogReviewData" value="{}">' +
             '<div class="blog-field blog-field-full"><span>Conteúdo do artigo</span>' +
               '<div class="blog-editor-toolbar" role="toolbar" aria-label="Formatação do artigo">' +
                 '<button type="button" data-blog-command="bold" title="Negrito"><b>B</b></button><button type="button" data-blog-command="italic" title="Itálico"><i>I</i></button><button type="button" data-blog-command="underline" title="Sublinhado"><u>U</u></button>' +
@@ -402,6 +404,13 @@
     $("#blogTags").value = Array.isArray(post?.tags) ? post.tags.join(", ") : "";
     $("#blogSeoTitle").value = post?.seoTitle || "";
     $("#blogSeoDescription").value = post?.seoDescription || "";
+    $("#blogTechnicalScore").value = post?.technicalScore === null || post?.technicalScore === undefined ? "" : post.technicalScore;
+    $("#blogReviewData").value = JSON.stringify({
+      verdict: post?.verdict || "", scoreSummary: post?.scoreSummary || "", scoreConfidence: post?.scoreConfidence || "",
+      scoreCriteria: post?.scoreCriteria || [], highlights: post?.highlights || [], limitations: post?.limitations || [],
+      specs: post?.specs || [], sources: post?.sources || [], productGallery: post?.productGallery || []
+    });
+    $("#blogAiNotes").value = "";
     $("#blogBodyEditor").innerHTML = post?.bodyHtml || "";
     $("#blogEditorHeading").textContent = post ? "Editar review" : "Novo review";
     $("#blogEditorState").textContent = post?.status === "published" ? "Publicado" : post ? "Rascunho" : "Novo";
@@ -429,6 +438,7 @@
     slug.addEventListener("input", () => { slugWasEdited = true; slug.value = slugify(slug.value); });
 
     $("#blogNewPost").addEventListener("click", () => fillEditor());
+    $("#blogGenerateAI").addEventListener("click", generateReviewWithAI);
     $("#blogSaveDraft").addEventListener("click", () => savePost("draft"));
     $("#blogPublish").addEventListener("click", () => savePost("published"));
     $("#blogDeleteButton").addEventListener("click", async () => {
@@ -511,6 +521,56 @@
     });
   }
 
+  async function generateReviewWithAI() {
+    const productLink = $("#blogProductLink").value.trim();
+    const notes = $("#blogAiNotes").value.trim();
+    if (!productLink) { editorNotice("Cole primeiro o link da oferta ou da página oficial do produto.", "error"); return; }
+    const button = $("#blogGenerateAI");
+    const notice = $("#blogAiNotice");
+    button.disabled = true;
+    button.textContent = "Analisando página e preparando review...";
+    if (notice) { notice.hidden = false; notice.className = "blog-ai-notice is-loading"; notice.textContent = "A IA está identificando o modelo, conferindo as informações disponíveis e montando a análise técnica."; }
+    try {
+      const result = await api("/api/blog/generate-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productLink, notes })
+      }, true);
+      const post = result.post || {};
+      $("#blogTitle").value = post.title || "";
+      $("#blogSlug").value = post.slug || slugify(post.title || "");
+      slugWasEdited = true;
+      $("#blogCategory").value = post.category || "Outros produtos";
+      $("#blogExcerpt").value = post.excerpt || "";
+      $("#blogCoverImage").value = post.coverImage || "";
+      $("#blogProductLink").value = post.productLink || productLink;
+      $("#blogTags").value = Array.isArray(post.tags) ? post.tags.join(", ") : "";
+      $("#blogSeoTitle").value = post.seoTitle || "";
+      $("#blogSeoDescription").value = post.seoDescription || "";
+      $("#blogBodyEditor").innerHTML = post.bodyHtml || "";
+      $("#blogTechnicalScore").value = post.technicalScore === null || post.technicalScore === undefined ? "" : post.technicalScore;
+      $("#blogReviewData").value = JSON.stringify({
+        verdict: post.verdict || "", scoreSummary: post.scoreSummary || "", scoreConfidence: post.scoreConfidence || "",
+        scoreCriteria: post.scoreCriteria || [], highlights: post.highlights || [], limitations: post.limitations || [],
+        specs: post.specs || [], sources: post.sources || [], productGallery: post.productGallery || []
+      });
+      $("#blogEditorHeading").textContent = "Review gerado pela IA";
+      if (notice) {
+        notice.hidden = false;
+        notice.className = "blog-ai-notice is-success";
+        notice.textContent = result.notice || "Review gerado. Confira as fontes, a nota, as imagens e o texto antes de salvar ou publicar.";
+      }
+      editorNotice("A IA preparou o review. Revise o conteúdo e salve como rascunho antes de publicar.", "success");
+      $("#blogBodyEditor").scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (error) {
+      if (notice) { notice.hidden = false; notice.className = "blog-ai-notice is-error"; notice.textContent = error.message; }
+      editorNotice(error.message, "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "✦ Gerar review com IA";
+    }
+  }
+
   async function savePost(status) {
     const title = $("#blogTitle").value.trim();
     const slug = slugify($("#blogSlug").value);
@@ -525,7 +585,9 @@
       tags: $("#blogTags").value.split(",").map(tag => tag.trim()).filter(Boolean),
       seoTitle: $("#blogSeoTitle").value.trim(),
       seoDescription: $("#blogSeoDescription").value.trim(),
-      status
+      technicalScore: $("#blogTechnicalScore").value === "" ? null : Number($("#blogTechnicalScore").value),
+      status,
+      ...JSON.parse($("#blogReviewData").value || "{}")
     };
     if (!payload.bodyHtml.trim()) { editorNotice("Escreva o conteúdo do review antes de salvar.", "error"); return; }
     const button = status === "published" ? $("#blogPublish") : $("#blogSaveDraft");
