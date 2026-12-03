@@ -470,6 +470,156 @@ def _build_review_prompt(page: dict[str, Any], research: list[dict[str, str]], n
     )
 
 
+
+
+@router.post("/generate-review")
+def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_admin(authorization)
+    product_url = _validate_public_url(req.product_link)
+    page = _fetch_public_page(product_url)
+    if page.get("error"):
+        page.update({"title": "", "description": "", "brand": "", "product": {}, "specs": [], "images": [], "pageText": ""})
+    query = " ".join(part for part in [page.get("brand", ""), page.get("title", ""), "ficha técnica"] if part).strip()
+    research = _optional_product_research(query)
+    from server import _provider_call, _resolve_ai_credentials
+    provider, api_key, model = _resolve_ai_credentials(authorization, "")
+    prompt = _build_review_prompt(page, research, req.notes)
+    try:
+        raw = _provider_call(provider, api_key, model, prompt)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Falha na geração do review técnico.")
+        raise HTTPException(status_code=502, detail="A IA não conseguiu gerar o review: " + str(exc)[:260]) from exc
+    generated = _parse_ai_json(raw)
+    criteria_weights = {
+        "desempenho": 30,
+        "construção e durabilidade": 20,
+        "recursos e tecnologia": 20,
+        "usabilidade e compatibilidade": 15,
+        "eficiência técnica": 15,
+    }
+    criteria = []
+    weighted_total, weight_total = 0.0, 0
+    for item in generated.get("scoreCriteria", [])[:8]:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()[:90]
+        try:
+            score = float(item.get("score"))
+        except (TypeError, ValueError):
+            continue
+        if not name or not 0 <= score <= 10:
+            continue
+        weight = criteria_weights.get(name.casefold(), 0)
+        if not weight:
+            continue
+        summary = str(item.get("summary") or "")[:420]
+        criteria.append({"name": name, "score": round(score, 1), "weight": weight, "summary": summary})
+        weighted_total += score * weight
+        weight_total += weight
+    technical_score = round(weighted_total / weight_total, 1) if len(criteria) >= 3 else None
+    verdict = ""
+    if technical_score is not None:
+        verdict = (
+            "Excelente" if technical_score >= 9 else
+            "Recomendado" if technical_score >= 8 else
+            "Bom com ressalvas" if technical_score >= 7 else
+            "Para um perfil específico" if technical_score >= 6 else
+            "Não recomendado"
+        )
+    title = str(generated.get("title") or page.get("title") or "Review técnico de produto").strip()[:140]
+    category = str(generated.get("category") or "Outros produtos").strip()[:60]
+    excerpt = str(generated.get("excerpt") or "")[:320]
+    body = _clean_html(str(generated.get("bodyHtml") or ""))
+    if not re.sub(r"<[^>]+>", "", body).strip():
+        raise HTTPException(status_code=502, detail="A IA não produziu o texto completo do review. Tente novamente.")
+    sources = [{"label": "Página da oferta / produto", "url": page.get("url") or product_url}]
+    for item in research:
+        if item.get("url") and item["url"] != product_url:
+            sources.append({"label": item.get("label") or "Pesquisa complementar", "url": item["url"]})
+    images = page.get("images") or []
+    return {
+        "ok": True,
+        "notice": "Review gerado como rascunho. Revise os dados e as fontes antes de publicar." + (" A loja limitou a leitura automática; confirme os dados com informações adicionais antes de publicar." if page.get("error") else ""),
+        "post": {
+            "title": title,
+            "slug": _normalize_slug(str(generated.get("slug") or title)),
+            "category": category,
+            "excerpt": excerpt,
+            "coverImage": images[0] if images else "",
+            "productLink": product_url,
+            "bodyHtml": body,
+            "tags": [str(item)[:40] for item in generated.get("tags", [])[:20] if str(item).strip()],
+            "seoTitle": str(generated.get("seoTitle") or title)[:160],
+            "seoDescription": str(generated.get("seoDescription") or excerpt)[:240],
+            "technicalScore": technical_score,
+            "verdict": verdict,
+            "scoreSummary": str(generated.get("scoreSummary") or "")[:1600],
+            "scoreConfidence": str(generated.get("scoreConfidence") or "Baixa")[:40],
+            "scoreCriteria": criteria,
+            "highlights": [str(item)[:420] for item in generated.get("highlights", [])[:12] if str(item).strip()],
+            "limitations": [str(item)[:420] for item in generated.get("limitations", [])[:12] if str(item).strip()],
+            "specs": generated.get("specs", [])[:40] if isinstance(generated.get("specs", []), list) else [],
+            "sources": sources[:8],
+            "productGallery": images[1:6],
+            "status": "draft",
+        },
+    }
+
+
+def _serialize_comment(snapshot) -> dict[str, Any]:
+    data = snapshot.to_dict() or {}
+    return {
+        "id": snapshot.id,
+        "author": str(data.get("author") or "Leitor Resolvei")[:60],
+        "body": str(data.get("body") or ""),
+        "createdAt": _timestamp_iso(data.get("createdAt")),
+    }
+
+
+@router.get("/posts/{slug}/comments")
+def blog_public_comments(slug: str) -> dict[str, Any]:
+    try:
+        post_ref = _db().collection("blogPosts").document(slug)
+        post = post_ref.get()
+        post_data = post.to_dict() or {}
+        if not post.exists or post_data.get("status") != "published":
+            raise HTTPException(status_code=404, detail="Review não encontrado.")
+        docs = post_ref.collection("comments").where("status", "==", "published").stream()
+        comments = [_serialize_comment(doc) for doc in docs]
+        comments.sort(key=lambda item: item.get("createdAt") or "", reverse=True)
+        return {"comments": comments[:50], "commentCount": int(post_data.get("commentCount") or len(comments))}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Não foi possível carregar os comentários.") from exc
+
+
+@router.post("/posts/{slug}/comments")
+def blog_create_comment(slug: str, req: ReviewCommentInput, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    user = _verify_user(authorization)
+    body = re.sub(r"\s+", " ", req.body).strip()
+    if not body:
+        raise HTTPException(status_code=400, detail="Escreva um comentário antes de publicar.")
+    post_ref = _db().collection("blogPosts").document(slug)
+    post = post_ref.get()
+    if not post.exists or (post.to_dict() or {}).get("status") != "published":
+        raise HTTPException(status_code=404, detail="Review não encontrado.")
+    _, _, firebase_firestore = _firebase_modules()
+    author = str(user.get("name") or user.get("display_name") or "Leitor Resolvei").strip()[:60]
+    ref = post_ref.collection("comments").document()
+    ref.set({
+        "author": author,
+        "body": body,
+        "uid": str(user.get("uid") or ""),
+        "status": "published",
+        "createdAt": firebase_firestore.SERVER_TIMESTAMP,
+    })
+    post_ref.update({"commentCount": firebase_firestore.Increment(1)})
+    return {"ok": True, "comment": _serialize_comment(ref.get())}
+
+
 @router.get("/admin-status")
 def blog_admin_status(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     configured = bool(BLOG_ADMIN_UID or BLOG_ADMIN_EMAIL)
@@ -510,6 +660,9 @@ def blog_public_post(slug: str) -> dict[str, Any]:
         post = _serialize_post(snapshot)
         if post.get("status") != "published":
             raise HTTPException(status_code=404, detail="Review não encontrado.")
+        _, _, firebase_firestore = _firebase_modules()
+        snapshot.reference.update({"viewCount": firebase_firestore.Increment(1)})
+        post["viewCount"] = int(post.get("viewCount") or 0) + 1
         return {"post": post}
     except HTTPException:
         raise
