@@ -467,3 +467,8 @@ main#app.container.app-shell:has(.blog-article-host){width:min(1160px,calc(100% 
 @media(max-width:600px){
   main#app.container.app-shell:has(.blog-home),main#app.container.app-shell:has(.blog-article-host){width:calc(100% - 28px);padding-top:20px}
 }
+
+.blog-comments-count{display:inline-flex;margin-top:9px;padding:5px 8px;border-radius:7px;background:#edf3fa;color:#61758f;font-size:9px;font-weight:800}
+[data-theme="dark"] .blog-comments-count{background:#1c3049;color:#a9bad0}
+[data-theme="dark"] .blog-comment-head strong{color:#e0e8f4}
+[data-theme="dark"] .blog-comment-form>label{color:#d0dbea}
