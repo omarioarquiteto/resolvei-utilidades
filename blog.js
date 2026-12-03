@@ -57,7 +57,7 @@
   }
 
   function scoreBadge(post) {
-    const score = Number(post.technicalScore);
+    const score = post.technicalScore === null || post.technicalScore === undefined ? NaN : Number(post.technicalScore);
     return Number.isFinite(score)
       ? '<span class="blog-score-mini" aria-label="Nota técnica ' + score.toFixed(1).replace(".", ",") + ' de 10">' + score.toFixed(1).replace(".", ",") + '<small>/10</small></span>'
       : '<span class="blog-score-pending">Análise técnica</span>';
