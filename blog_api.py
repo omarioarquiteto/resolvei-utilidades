@@ -1,14 +1,19 @@
 from __future__ import annotations
 
+import ipaddress
+import json
 import logging
 import os
 import re
+import socket
 import uuid
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 
 import bleach
+import requests
+from bs4 import BeautifulSoup
 from fastapi import APIRouter, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
@@ -54,10 +59,32 @@ class BlogPostInput(BaseModel):
     tags: list[str] = Field(default_factory=list)
     seo_title: str = Field(default="", alias="seoTitle", max_length=160)
     seo_description: str = Field(default="", alias="seoDescription", max_length=240)
+    technical_score: float | None = Field(default=None, alias="technicalScore", ge=0, le=10)
+    verdict: str = Field(default="", max_length=80)
+    score_summary: str = Field(default="", alias="scoreSummary", max_length=1600)
+    score_confidence: str = Field(default="", alias="scoreConfidence", max_length=40)
+    score_criteria: list[dict[str, Any]] = Field(default_factory=list, alias="scoreCriteria")
+    highlights: list[Any] = Field(default_factory=list)
+    limitations: list[Any] = Field(default_factory=list)
+    specs: list[dict[str, Any]] = Field(default_factory=list)
+    sources: list[dict[str, Any]] = Field(default_factory=list)
+    product_gallery: list[str] = Field(default_factory=list, alias="productGallery")
     status: str = Field(default="draft")
 
     class Config:
         allow_population_by_field_name = True
+
+
+class ReviewGenerateInput(BaseModel):
+    product_link: str = Field(alias="productLink", min_length=8, max_length=2048)
+    notes: str = Field(default="", max_length=8000)
+
+    class Config:
+        allow_population_by_field_name = True
+
+
+class ReviewCommentInput(BaseModel):
+    body: str = Field(min_length=1, max_length=1200)
 
 
 def _firebase_modules():
@@ -180,6 +207,16 @@ def _validate_payload(req: BlogPostInput) -> dict[str, Any]:
         "tags": tags,
         "seoTitle": req.seo_title.strip(),
         "seoDescription": req.seo_description.strip(),
+        "technicalScore": req.technical_score,
+        "verdict": req.verdict.strip(),
+        "scoreSummary": req.score_summary.strip(),
+        "scoreConfidence": req.score_confidence.strip(),
+        "scoreCriteria": req.score_criteria[:8],
+        "highlights": req.highlights[:12],
+        "limitations": req.limitations[:12],
+        "specs": req.specs[:40],
+        "sources": req.sources[:12],
+        "productGallery": req.product_gallery[:8],
         "status": req.status,
     }
 
