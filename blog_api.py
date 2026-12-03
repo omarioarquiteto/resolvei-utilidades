@@ -610,7 +610,7 @@ def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = H
     images = page.get("images") or []
     return {
         "ok": True,
-        "notice": "Review gerado como rascunho. Revise os dados e as fontes antes de publicar." + (" A loja limitou a leitura automática; confirme os dados com informações adicionais antes de publicar." if page.get("error") else ""),
+        "notice": "Review gerado como rascunho. Revise os dados e as fontes antes de publicar." + (" A loja limitou a leitura automática; confirme os dados com informações adicionais antes de publicar." if page.get("error") else "") + (" Não foi localizada uma imagem automática; envie uma imagem de capa antes de publicar." if not images else ""),
         "post": {
             "title": title,
             "slug": _normalize_slug(str(generated.get("slug") or title)),
