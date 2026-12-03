@@ -466,6 +466,21 @@ def _parse_ai_json(value: str) -> dict[str, Any]:
     return parsed
 
 
+def _call_review_ai(provider: str, api_key: str, model: str, prompt: str) -> str:
+    if provider == "anthropic":
+        model = model or "claude-3-5-haiku-latest"
+        response = requests.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={"x-api-key": api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+            json={"model": model, "max_tokens": 7000, "messages": [{"role": "user", "content": prompt}]},
+            timeout=(10, 120),
+        )
+        response.raise_for_status()
+        return "".join(item.get("text", "") for item in response.json().get("content", []))
+    from server import _provider_call
+    return _provider_call(provider, api_key, model, prompt)
+
+
 def _build_review_prompt(page: dict[str, Any], research: list[dict[str, str]], notes: str) -> str:
     rubric = [
         {"name": "Desempenho", "weight": 30},
@@ -510,11 +525,11 @@ def blog_generate_review(req: ReviewGenerateInput, authorization: str | None = H
     research = _optional_product_research(query)
     if not page.get("images") and query.strip() != "ficha técnica":
         page["images"] = _optional_product_images(query)
-    from server import _provider_call, _resolve_ai_credentials
+    from server import _resolve_ai_credentials
     provider, api_key, model = _resolve_ai_credentials(authorization, "")
     prompt = _build_review_prompt(page, research, req.notes)
     try:
-        raw = _provider_call(provider, api_key, model, prompt)
+        raw = _call_review_ai(provider, api_key, model, prompt)
     except HTTPException:
         raise
     except Exception as exc:
