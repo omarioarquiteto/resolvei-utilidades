@@ -63,7 +63,7 @@ function step(dt){
 let stickX=0,stickY=0;
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);step(dt);renderer.render(scene,camera);}
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
-function setThrottle(v){throttle=Number(v);$('#throttleValue').textContent=Math.round(throttle)+'%';}
+function setThrottle(v){throttle=Number(v);$('#throttle').value=throttle;$('#throttleValue').textContent=Math.round(throttle)+'%';}
 function bind(){
  $('#startBtn').addEventListener('click',()=>{started=true;sim.classList.add('running');$('#mobileControls').style.display='';say('Cabine pronta · ligue o motor');$('#status').textContent='MOTOR OFF';});
  $('#helpBtn').onclick=()=>$('#helpPanel').hidden=!$('#helpPanel').hidden;$('#closeHelp').onclick=()=>$('#helpPanel').hidden=true;
@@ -74,7 +74,7 @@ function bind(){
  $('#rudderL').onpointerdown=()=>rudder=-1;$('#rudderL').onpointerup=()=>rudder=0;$('#rudderR').onpointerdown=()=>rudder=1;$('#rudderR').onpointerup=()=>rudder=0;
  const stick=$('#stick');let dragging=false;function moveStick(e){const r=stick.getBoundingClientRect(),x=clamp((e.clientX-(r.left+r.width/2))/(r.width*.34),-1,1),y=clamp((e.clientY-(r.top+r.height/2))/(r.height*.34),-1,1);stickX=x;stickY=y;stick.firstElementChild.style.left=(50+x*34)+'%';stick.firstElementChild.style.top=(50+y*34)+'%';}
  stick.onpointerdown=e=>{dragging=true;stick.setPointerCapture(e.pointerId);moveStick(e)};stick.onpointermove=e=>{if(dragging)moveStick(e)};stick.onpointerup=stick.onpointercancel=()=>{dragging=false;stickX=stickY=0;stick.firstElementChild.style.left='50%';stick.firstElementChild.style.top='50%';};
- window.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.toLowerCase()==='e'&&!engineOn){engineOn=true;$('#status').textContent='MOTOR LIGADO';$('#starter').textContent='MOTOR LIGADO';$('#starter').disabled=true;say('Motor ligado · marcha lenta');}if(e.key.toLowerCase()==='w')setThrottle(clamp(throttle+4,0,100));if(e.key.toLowerCase()==='s')setThrottle(clamp(throttle-4,0,100));if(e.code==='Space'){braking=true;e.preventDefault();}if(e.key.toLowerCase()==='e'&&!engineOn){engineOn=true;$('#status').textContent='MOTOR LIGADO';say('Motor ligado · potência em marcha lenta');}});window.addEventListener('keyup',e=>{keys[e.key]=false;if(e.code==='Space')braking=false;});
+ window.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.toLowerCase()==='e'&&!engineOn){engineOn=true;$('#status').textContent='MOTOR LIGADO';$('#starter').textContent='MOTOR LIGADO';$('#starter').disabled=true;say('Motor ligado · marcha lenta');}if(e.key.toLowerCase()==='w')setThrottle(clamp(throttle+4,0,100));if(e.key.toLowerCase()==='s')setThrottle(clamp(throttle-4,0,100));if(e.key.toLowerCase()==='a')rudder=-1;if(e.key.toLowerCase()==='d')rudder=1;if(e.code==='Space'){braking=true;e.preventDefault();}if(e.key.toLowerCase()==='e'&&!engineOn){engineOn=true;$('#status').textContent='MOTOR LIGADO';say('Motor ligado · potência em marcha lenta');}});window.addEventListener('keyup',e=>{keys[e.key]=false;if(e.code==='Space')braking=false;if(['a','d'].includes(e.key.toLowerCase()))rudder=0;});
  
 }
 function init(){try{buildWorld();bind();animate();window.addEventListener('resize',resize);$('#status').textContent='MOTOR OFF';}catch(e){console.error(e);$('#message').textContent='Falha ao iniciar o cenário 3D. Verifique o suporte a WebGL 2.';}}
