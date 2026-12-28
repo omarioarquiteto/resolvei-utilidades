@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07111d">
+<title>Flight Simulator — Cessna 172 | Resolvei Games</title>
+<link rel="stylesheet" href="/games/flight-simulator/flight.css">
+</head>
+<body>
+<main id="sim" class="sim">
+  <div id="scene" class="scene"></div>
+  <div class="top-hud"><div><b>RESOLVEI</b><span>FLIGHT SIMULATOR</span></div><div class="aircraft-tag">CESSNA 172 • G1000 TRAINING CONFIG</div><button id="helpBtn" type="button">AJUDA</button></div>
+  <section class="briefing" id="briefing">
+    <div class="briefing-card">
+      <div class="eyebrow">MISSÃO 01 · VOO DE TREINAMENTO</div>
+      <h1>Cessna 172</h1>
+      <p>Conheça a cabine, ligue o motor, acelere na pista e faça sua primeira decolagem. Esta é uma simulação recreativa simplificada, não um dispositivo de treinamento certificado.</p>
+      <div class="brief-grid"><div><small>AERONAVE</small><b>Monomotor • Asa alta</b></div><div><small>PISTA</small><b>03 · 1.800 m</b></div><div><small>VENTO</small><b>090° / 04 kt</b></div><div><small>CONDIÇÃO</small><b>Dia claro</b></div></div>
+      <button id="startBtn" class="primary" type="button">ENTRAR NA CABINE</button>
+    </div>
+  </section>
+  <div class="portrait-warning" id="portraitWarning"><div>↻</div><b>Gire o celular</b><span>O Flight Simulator foi projetado para jogar na horizontal.</span></div>
+  <div class="instrument-strip">
+    <div class="instrument"><small>IAS</small><strong id="ias">0</strong><em>KT</em></div>
+    <div class="instrument"><small>ALT</small><strong id="alt">1,850</strong><em>FT</em></div>
+    <div class="instrument"><small>RPM</small><strong id="rpm">700</strong><em>RPM</em></div>
+    <div class="instrument"><small>HDG</small><strong id="hdg">030</strong><em>°</em></div>
+    <div class="instrument status"><small>STATUS</small><strong id="status">PRÉ-VOO</strong></div>
+  </div>
+  <div class="checklist" id="checklist"><b>CHECKLIST</b><span id="checkText">Aguardando entrada na cabine</span></div>
+  <div class="mobile-controls" id="mobileControls">
+    <div class="stick-wrap"><span>MANCHЕ</span><div id="stick" class="stick"><i></i></div></div>
+    <div class="rudder"><button id="rudderL" type="button">◀</button><small>PEDAL</small><button id="rudderR" type="button">▶</button></div>
+    <div class="throttle"><label for="throttle">POTÊNCIA <b id="throttleValue">0%</b></label><input id="throttle" type="range" min="0" max="100" value="0"></div>
+    <div class="systems"><button id="flaps" type="button">FLAPS 0°</button><button id="brakes" type="button">FREIO</button></div>
+  </div>
+  <div class="desktop-hint" id="desktopHint">SETAS: MANCHЕ · W/S: POTÊNCIA · A/D: PEDAL · ESPAÇO: FREIO</div>
+  <div class="help-panel" id="helpPanel" hidden><button id="closeHelp" type="button">×</button><h2>Como pilotar</h2><p><b>1.</b> Entre na cabine e ligue o motor.</p><p><b>2.</b> Aumente a potência gradualmente. O avião acelera na pista.</p><p><b>3.</b> Acima de aproximadamente 55 kt, puxe suavemente o manche para iniciar a rotação.</p><p><b>4.</b> Mantenha asas niveladas e controle a atitude. Use os pedais para corrigir a direção no solo.</p><p>Os comandos e parâmetros são simplificados para aprendizagem recreativa.</p></div>
+  <div id="message" class="message" aria-live="polite">Aguardando piloto</div>
+</main>
+<script type="module" src="/games/flight-simulator/flight.js"></script>
+</body></html>
