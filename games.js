@@ -83,6 +83,7 @@
     activeGame = id;
     document.body.classList.toggle("crossword-active", id === "crossword");
     document.body.classList.toggle("furia-animal-active", id === "furia-animal");
+    document.body.classList.toggle("flight-sim-active", id === "flight-simulator");
     $("#heroSection").hidden = true;
     $("#catalogSection").hidden = true;
     $(".up-next-section").hidden = true;
@@ -122,6 +123,7 @@
     activeGame = "";
     document.body.classList.remove("crossword-active");
     document.body.classList.remove("furia-animal-active");
+    document.body.classList.remove("flight-sim-active");
     $("#gameStage").hidden = true;
     $("#heroSection").hidden = false;
     $("#catalogSection").hidden = false;
