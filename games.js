@@ -27,6 +27,7 @@
     {id:"wordsearch", title:"Caça-palavras", icon:"🔎", category:"palavras", label:"Palavras", difficulty:"Iniciante", time:"3–7 min", desc:"Localize palavras escondidas na horizontal, vertical ou diagonal.", color:"#dbf7dc", glow:"#c1efc5"},
     {id:"stellar-defense", title:"Stellar Defense", icon:"🚀", category:"arcade", label:"Combate espacial", difficulty:"Ondas crescentes", time:"Livre", desc:"Pilote uma nave de combate, enfrente esquadrões de drones, colete módulos e derrote naves capitãs em uma batalha sci-fi com efeitos luminosos.", embedUrl:"/game-space-invaders.html", color:"#dceaff", glow:"#c4d8ff"},
     {id:"furia-animal", title:"Fúria Animal: Cidades do Mundo", icon:"🦜", category:"arcade", label:"Ação & física", difficulty:"15 cidades + turnê infinita", time:"Livre", desc:"Arremesse animais com habilidades especiais, destrua fortalezas e liberte cidades em uma aventura mundial.", embedUrl:"/games/furia-animal/index.html", color:"#ffe0c7", glow:"#ffd1ad"},
+    {id:"flight-simulator", title:"Flight Simulator — Cessna 172", icon:"✈️", category:"simulacao", label:"Simulador de voo", difficulty:"Iniciante • Treinamento", time:"Livre", desc:"Assuma o comando de um Cessna 172 em uma experiência 3D com cockpit e controles para computador e celular.", embedUrl:"/games/flight-simulator/index.html", color:"#d9edf8", glow:"#b8dced"},
   ];
   const categoryNames = {logica:"Lógica", estrategia:"Estratégia", memoria:"Memória", palavras:"Palavras", agilidade:"Agilidade", plataforma:"Plataforma", arcade:"Arcade", acao:"Ação"};
   let activeFilter = "todos";
@@ -82,6 +83,7 @@
     activeGame = id;
     document.body.classList.toggle("crossword-active", id === "crossword");
     document.body.classList.toggle("furia-animal-active", id === "furia-animal");
+    document.body.classList.toggle("flight-sim-active", id === "flight-simulator");
     $("#heroSection").hidden = true;
     $("#catalogSection").hidden = true;
     $(".up-next-section").hidden = true;
@@ -121,6 +123,7 @@
     activeGame = "";
     document.body.classList.remove("crossword-active");
     document.body.classList.remove("furia-animal-active");
+    document.body.classList.remove("flight-sim-active");
     $("#gameStage").hidden = true;
     $("#heroSection").hidden = false;
     $("#catalogSection").hidden = false;
